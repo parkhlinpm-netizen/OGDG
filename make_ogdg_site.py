@@ -8,7 +8,7 @@ Usage:  python3 make_ogdg_site.py <workbook.xlsx> [output.html] [report.pdf]
 Needs: pip install openpyxl pycountry   (pycountry optional: country names)
 Sheets read: Datasets, Use_Cases, Themes, "Carinal 4".
 """
-import sys, re, json
+import sys, re, json, os
 import warnings
 import openpyxl
 warnings.filterwarnings("ignore", module="openpyxl")
@@ -232,12 +232,22 @@ def load(path):
     return dict(themes=themes, cps=cps, datasets=datasets, usecases=usecases, meta=meta)
 
 
+# Address where the site is published (used for the social-share image). Override with: OGDG_SITE_URL=https://.../ python make_ogdg_site.py ...
+SITE_URL = os.environ.get("OGDG_SITE_URL", "https://datainnov4africa-web.github.io/geo-open-data-glossary/")
+
+
 TEMPLATE = r'''<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Open Geospatial Data Glossary</title>
+<meta name="description" content="Open geospatial datasets and documented use cases, curated for African development work.">
+<meta property="og:title" content="Open Geospatial Data Glossary">
+<meta property="og:description" content="Open geospatial datasets and documented use cases, curated for African development work.">
+<meta property="og:image" content="__SITE_URL__assets/og-image.jpg">
+<link rel="icon" type="image/png" href="assets/favicon.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=Source+Serif+4:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root{
@@ -542,6 +552,7 @@ header.topbar{background:var(--green-deep);border-bottom:1px solid rgba(255,255,
 .sechead+.themegrid{margin-top:12px}
 .sechead+.secnote{margin-top:6px}
 </style>
+<link rel="stylesheet" href="assets/ogdg-3d.css">
 </head>
 <body>
 <header class="topbar"><div class="topbar-row">
@@ -1043,6 +1054,7 @@ document.addEventListener('click',e=>{ if(state.info && !e.target.closest('#pop'
 window.addEventListener('scroll',()=>{ if(state.finfo){ state.finfo=null; showFpop(); } },true);
 router();
 </script>
+<script src="assets/ogdg-3d.js"></script>
 </body>
 </html>
 '''
@@ -1059,11 +1071,23 @@ def main():
     if REPORT_PDF:
         with open(REPORT_PDF, "rb") as f:
             rep = base64.b64encode(f.read()).decode("ascii")
-    html = TEMPLATE.replace("__TOPO_SVG__", CONTOUR).replace("__DATA__", payload).replace("__REPORT__", rep)
+    html = TEMPLATE.replace("__TOPO_SVG__", CONTOUR).replace("__DATA__", payload).replace("__REPORT__", rep).replace("__SITE_URL__", SITE_URL)
+    out_dir = os.path.dirname(os.path.abspath(OUT))
+    os.makedirs(out_dir, exist_ok=True)
     with open(OUT, "w", encoding="utf-8") as f:
         f.write(html)
     print(f"saved {OUT}: {len(data['datasets'])} datasets, {len(data['usecases'])} use cases, "
           f"{len(data['themes'])} themes")
+    # copy the "assets" folder (robot, 3D styles, icons) from next to this script to next to the output file,
+    # so one command produces a complete, ready-to-publish site folder
+    import shutil
+    src_assets = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
+    dst_assets = os.path.join(out_dir, "assets")
+    if os.path.isdir(src_assets) and os.path.abspath(src_assets) != os.path.abspath(dst_assets):
+        shutil.copytree(src_assets, dst_assets, dirs_exist_ok=True)
+        print(f"copied assets -> {dst_assets}")
+    elif not os.path.isdir(src_assets) and not os.path.isdir(dst_assets):
+        print("NOTE: no 'assets' folder found next to the script; the robot and 3D layer need it (see README).")
 
 
 if __name__ == "__main__":
