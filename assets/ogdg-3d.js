@@ -298,7 +298,9 @@ function enhance() {
     hero.onmouseleave = () => { st.style.transform = ''; };
   }
   // entrance animation only when the page actually changed
+  // play the entrance animation only for a new page; for re-renders caused by typing or filtering, switch it off so the content does not flash
   if (fresh) { app.classList.remove('enter'); void app.offsetWidth; app.classList.add('enter'); }
+  else { app.classList.remove('enter'); }
 }
 const _bind = bind;
 bind = function () { _bind(); enhance(); };
